@@ -55,6 +55,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Bebaskan ruang disk runner
+        # Runner 24.04 membawa ~20 GB SDK/toolcache yang tidak dipakai build kernel.
+        # Tanpa ini, tree kernel 5.10 + out-droidian bisa menyentuh batas disk.
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          sudo apt-get clean
+          df -h / | tail -1
+
       - name: Dependensi dasar
         # Install per paket: kalau satu nama paket tidak ada di distro runner,
         # job tetap lanjut (dulu libtinfo5 hilang di 24.04 dan mematikan semuanya).
@@ -97,7 +107,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: workdir/itel-rs4-kernel/toolchain
-          key: neutron-clang-v1
+          key: toolchain-${{ hashFiles('scripts/fetch-toolchain.sh') }}
 
       - name: Build kernel varian droidian (Halium-ready)
         if: inputs.kernel_mode == 'build'

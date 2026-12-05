@@ -10,6 +10,7 @@
 # Pakai: ./scripts/fetch-vendor-modules.sh [--ref sixteen]
 set -euo pipefail
 . "$(dirname "$0")/lib/common.sh"
+. "$(dirname "$0")/lib/gh-fetch.sh"
 
 REF="sixteen"
 while [ $# -gt 0 ]; do
@@ -26,20 +27,17 @@ mkdir -p "$DEST"
 require_cmds curl tar
 
 log "Listing modul dari KimelaZX/device_itel_S666LN-kernel@$REF"
-curl -fsSL "https://api.github.com/repos/KimelaZX/device_itel_S666LN-kernel/git/trees/$REF?recursive=1" \
-  | python3 -c '
-import json,sys
-t=json.load(sys.stdin)["tree"]
-paths=[e["path"] for e in t if e["path"].startswith("vendor_dlkm/") and e["path"].endswith(".ko")]
-print("\n".join(paths))
-' > "$WORKDIR/vendor-ko-list.txt"
+gh_tree_listing "KimelaZX/device_itel_S666LN-kernel" "$REF" "vendor_dlkm/" "$WORKDIR/vendor-ko-list.txt"
 
 N=$(wc -l < "$WORKDIR/vendor-ko-list.txt")
 log "$N modul ditemukan — mengunduh (raw, paralel 8)"
-cat "$WORKDIR/vendor-ko-list.txt" | xargs -P8 -I{} sh -c '
-  f="{}"; b=$(basename "$f")
-  [ -s "'"$DEST"'/$b" ] || curl -fsSL -o "'"$DEST"'/$b" "https://raw.githubusercontent.com/KimelaZX/device_itel_S666LN-kernel/'"$REF"'/$f" || echo "gagal: $f" >&2
-'
+export -f gh_raw_fetch
+export GH_REPO="KimelaZX/device_itel_S666LN-kernel" GH_REF="$REF" DEST
+xargs -a "$WORKDIR/vendor-ko-list.txt" -P8 -I{} bash -c '
+  f="$1"; b=$(basename "$f")
+  [ -s "$DEST/$b" ] || gh_raw_fetch "$GH_REPO" "$GH_REF" "$f" "$DEST/$b" \
+      || echo "gagal: $f" >&2
+' _ {}
 ok "$(find "$DEST" -name '*.ko' | wc -l) modul tersimpan di $DEST"
 
 log "Verifikasi vermagic & ABI (module_layout harus 0x7c24b32d)"

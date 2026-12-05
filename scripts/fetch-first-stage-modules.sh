@@ -13,6 +13,7 @@
 # Pakai: ./scripts/fetch-first-stage-modules.sh [--ref sixteen] [--dest DIR]
 set -euo pipefail
 . "$(dirname "$0")/lib/common.sh"
+. "$(dirname "$0")/lib/gh-fetch.sh"
 
 REF="sixteen"; DEST=""
 while [ $# -gt 0 ]; do
@@ -29,24 +30,21 @@ mkdir -p "$DEST"
 require_cmds curl python3
 
 log "Listing modul ramdisk dari KimelaZX/device_itel_S666LN-kernel@$REF"
-curl -fsSL "https://api.github.com/repos/KimelaZX/device_itel_S666LN-kernel/git/trees/$REF?recursive=1" \
-  | python3 -c '
-import json,sys
-t=json.load(sys.stdin)["tree"]
-print("\n".join(e["path"] for e in t if e["path"].startswith("ramdisk/") and e["path"].endswith(".ko")))
-' > "$WORKDIR/first-stage-list.txt"
+gh_tree_listing "KimelaZX/device_itel_S666LN-kernel" "$REF" "ramdisk/" "$WORKDIR/first-stage-list.txt"
 
 N=$(wc -l < "$WORKDIR/first-stage-list.txt")
 log "$N modul ($(du -sh "$DEST" 2>/dev/null | cut -f1) sudah ada) — mengunduh paralel 8"
-xargs -a "$WORKDIR/first-stage-list.txt" -P8 -I{} sh -c '
-  f="{}"; b=$(basename "$f")
-  [ -s "'"$DEST"'/$b" ] || curl -fsSL -o "'"$DEST"'/$b" \
-      "https://raw.githubusercontent.com/KimelaZX/device_itel_S666LN-kernel/'"$REF"'/$f" || echo "gagal: $f" >&2
-'
+export -f gh_raw_fetch
+export GH_REPO="KimelaZX/device_itel_S666LN-kernel" GH_REF="$REF" DEST
+xargs -a "$WORKDIR/first-stage-list.txt" -P8 -I{} bash -c '
+  f="$1"; b=$(basename "$f")
+  [ -s "$DEST/$b" ] || gh_raw_fetch "$GH_REPO" "$GH_REF" "$f" "$DEST/$b" \
+      || echo "gagal: $f" >&2
+' _ {}
 
 # modules.load dari stock (urutan MTK penting: pinctrl -> clk -> pmic -> storage -> display)
-curl -fsSL -o "$DEST/modules.load" \
-    "https://raw.githubusercontent.com/KimelaZX/device_itel_S666LN-kernel/$REF/ramdisk/modules.load"
+gh_raw_fetch "KimelaZX/device_itel_S666LN-kernel" "$REF" "ramdisk/modules.load" \
+    "$DEST/modules.load"
 curl -fsSL -o "$DEST/modules.load.recovery" \
     "https://raw.githubusercontent.com/KimelaZX/device_itel_S666LN-kernel/$REF/ramdisk/modules.load.recovery" 2>/dev/null || true
 
