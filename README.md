@@ -3,18 +3,24 @@
 Repo porting **Ubuntu Touch (Halium 13)** untuk **Itel RS4**, dibangun dari fakta
 terverifikasi tentang device ini — bukan copy-paste dari port lain.
 
-> Status: **siap dibangun, belum pernah di-boot.** Semua artefak yang bisa
-> diverifikasi tanpa perangkat sudah diverifikasi (lihat
-> [`docs/KNOWLEDGE-BASE.md`](docs/KNOWLEDGE-BASE.md)). Langkah yang belum:
-> build kernel + build image + flash di hardware. Checklist untuk itu ada di
-> [`docs/03-FLASHING-DAN-TESTING.md`](docs/03-FLASHING-DAN-TESTING.md).
+> Status: **artefak build LENGKAP & terverifikasi di CI; belum pernah di-boot di hardware.**
+>
+> Run final: `47563413456` (2026-12-05) — `kernel_mode=build`, `strict_halium=true`,
+> `build_rootfs=true` → **sukses**, `Halium-ready: YA`.
+>
+> | Artefak | Ukuran | Catatan |
+> |---|---|---|
+> | `boot.img` | 64 MiB | kernel droidian byte-identik (`-Riza-droidian`) |
+> | `vendor_boot.img` | 64 MiB | header v4, DTB MT6789, 203 modul, ABI `0x7c24b32d` |
+> | `dtbo.img` | 8 MiB | 1 entri FDT panel RS4 |
+> | `device_S666LN.tar.xz` | 47 MB | overlay Halium + `partitions/` |
+> | `ubuntu.img.zst` | 707 MB | rootfs UT 24.04-2.x, 2,9 GB setelah dekompresi |
+>
+> Sisa satu langkah yang **hanya bisa dilakukan di HP**: flash + boot pertama.
+> Ikuti [`docs/03-FLASHING-DAN-TESTING.md`](docs/03-FLASHING-DAN-TESTING.md)
+> (backup wajib dulu — device belum pernah di-flash ROM/kernel custom).
 
----
-
-## Ringkasan keputusan (dan alasannya)
-
-| Keputusan | Pilihan | Alasan singkat |
-|---|---|---|
+---|---|---|
 | Versi Halium | **13** | RS4 = Android 13 (`ro.build.version.release=13`), vendor blobs API 33 → `gbinder.conf ApiLevel=33`. Rootfs UT 24.04-2.x. |
 | Sumber kernel | **GKI 5.10 android12-9** (`riza220201/itel-rs4-kernel@5.10`) varian **`droidian`** | Modul `vendor_dlkm` RS4 hanya load pada satu ABI: `module_layout=0x7c24b32d`. Tree itu memverifikasi 198/198 modul dan punya fragment `droidian` (USER_NS/PID_NS/DEVTMPFS/VT/CMDLINE_EXTEND) yang dibutuhkan Halium. **Kernel prebuilt varian `vanilla` TIDAK bisa dipakai** — config ter-embed-nya `USER_NS=n DEVTMPFS=n VT=n APPARMOR=n` (saya ekstrak & verifikasi). |
 | Device tree Android | `Evolution-X-Devices/device_itel_S666LN@bka` | Sumber geometri boot, cmdline, daftar partisi, config audio/wifi/NFC. **Hanya dipakai sebagai referensi**, tidak dibangun. |
