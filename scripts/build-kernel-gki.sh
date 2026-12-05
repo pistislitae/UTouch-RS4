@@ -35,10 +35,27 @@ done
 require_cmds git make python3 flex bison bc
 
 KDIR="$WORKDIR/itel-rs4-kernel"
-if [ ! -d "$KDIR" ]; then
+# Cek build.sh, BUKAN hanya direktori: cache toolchain di CI juga hidup di
+# workdir/itel-rs4-kernel/toolchain, sehingga direktori bisa sudah ada tanpa
+# tree kernel-nya (dulu berujung "./build.sh: No such file or directory").
+if [ ! -f "$KDIR/build.sh" ]; then
     log "Clone kernel tree (submodule kernel/common = GKI android12-5.10-lts)"
-    git clone --recursive --depth 1 -b 5.10 \
-        https://github.com/riza220201/itel-rs4-kernel "$KDIR"
+    rm -rf "$KDIR/.git-clone-tmp"
+    if [ -d "$KDIR" ] && [ -n "$(ls -A "$KDIR" 2>/dev/null)" ]; then
+        # simpan toolchain hasil cache, clone ke direktori sementara, lalu gabung
+        TMPC="$(mktemp -d)"
+        [ -d "$KDIR/toolchain" ] && cp -a "$KDIR/toolchain" "$TMPC/" || true
+        rm -rf "$KDIR"; mkdir -p "$KDIR"
+        git clone --recursive --depth 1 -b 5.10 \
+            https://github.com/riza220201/itel-rs4-kernel "$KDIR"
+        [ -d "$TMPC/toolchain" ] && cp -a "$TMPC/toolchain" "$KDIR/" || true
+        rm -rf "$TMPC"
+    else
+        git clone --recursive --depth 1 -b 5.10 \
+            https://github.com/riza220201/itel-rs4-kernel "$KDIR"
+    fi
+    [ -f "$KDIR/build.sh" ] || die "clone kernel tidak lengkap — build.sh tidak ada di $KDIR"
+    chmod +x "$KDIR/build.sh" 2>/dev/null || true
 fi
 cd "$KDIR"
 
