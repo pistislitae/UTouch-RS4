@@ -2,8 +2,9 @@
 # scripts/fetch-prebuilt-kernel.sh — siapkan kernel untuk build UT.
 #
 # ⚠️ TEMUAN PENTING (diverifikasi, jangan diabaikan):
-#   1) Repo KimelaZX/device_itel_S666LN-kernel@sixteen TIDAK berisi Image.gz
-#      (hanya dtb/, dtbo.img, ramdisk/*.ko, vendor_dlkm/*.ko).
+#   1) Repo riza220201/device_itel_S666LN-kernel@lineage-23.2 berisi modul stock,
+#      dtb/, dtbo.img, dan prebuilt/Image.gz — tetapi Image di sana adalah kernel
+#      stock (bukan kernel Halium), jadi mode "build" tetap wajib untuk rilis.
 #   2) Kernel rilis Riza varian "vanilla" bisa diambil, TAPI **tidak bisa** boot
 #      Halium. Config ter-embed-nya: USER_NS=n, PID_NS=n, DEVTMPFS=n, VT=n,
 #      SECURITY_APPARMOR=n, SQUASHFS=n. Itu kernel Android, bukan kernel Halium.

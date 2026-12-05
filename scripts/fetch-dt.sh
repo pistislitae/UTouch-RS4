@@ -8,11 +8,11 @@
 # Temuan penting: `dtb/mt6789.dtb` di repo itu adalah DTBO **table**, bukan FDT mentah.
 # mkbootimg header v4 butuh FDT mentah -> diekstrak ke prebuilt/mt6789.fdt.dtb.
 #
-# Pakai: ./scripts/fetch-dt.sh [--ref sixteen]
+# Pakai: ./scripts/fetch-dt.sh [--ref lineage-23.2]
 set -euo pipefail
 . "$(dirname "$0")/lib/common.sh"
 
-REF="sixteen"
+REF="lineage-23.2"
 while [ $# -gt 0 ]; do
     case "$1" in
         --ref) REF="$2"; shift ;;
@@ -22,7 +22,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-BASE="https://raw.githubusercontent.com/KimelaZX/device_itel_S666LN-kernel/${REF}"
+BASE="https://raw.githubusercontent.com/riza220201/device_itel_S666LN-kernel/${REF}"
 mkdir -p "$PREBUILT"
 require_cmds curl sha256sum python3
 
