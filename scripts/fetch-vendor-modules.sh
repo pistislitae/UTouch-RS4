@@ -33,7 +33,7 @@ mkdir -p "$DEST"
 require_cmds curl tar
 
 log "Listing modul vendor_dlkm dari riza220201/device_itel_S666LN-kernel@$REF"
-gh_tree_listing "riza220201/device_itel_S666LN-kernel" "$REF" "vendor_dlkm/" "$WORKDIR/vendor-ko-list.txt"
+gh_tree_listing "riza220201/device_itel_S666LN-kernel" "$REF" "modules/vendor_dlkm/" "$WORKDIR/vendor-ko-list.txt"
 
 N=$(wc -l < "$WORKDIR/vendor-ko-list.txt")
 log "$N modul ditemukan — mengunduh (raw, paralel 8)"
