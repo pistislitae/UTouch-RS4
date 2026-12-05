@@ -29,7 +29,7 @@ terverifikasi tentang device ini — bukan copy-paste dari port lain.
 | Versi Halium | **13** | RS4 = Android 13 (`ro.build.version.release=13`), vendor blobs API 33 → `gbinder.conf ApiLevel=33`. Rootfs UT 24.04-2.x. |
 | Sumber kernel | **GKI 5.10 android12-9** (`riza220201/itel-rs4-kernel@5.10`) varian **`droidian`** | Modul `vendor_dlkm` RS4 hanya load pada satu ABI: `module_layout=0x7c24b32d`. Tree itu memverifikasi 198/198 modul dan punya fragment `droidian` (USER_NS/PID_NS/DEVTMPFS/VT/CMDLINE_EXTEND) yang dibutuhkan Halium. **Kernel prebuilt varian `vanilla` TIDAK bisa dipakai** — config ter-embed-nya `USER_NS=n DEVTMPFS=n VT=n APPARMOR=n` (saya ekstrak & verifikasi). |
 | Device tree Android | `Evolution-X-Devices/device_itel_S666LN@bka` | Sumber geometri boot, cmdline, daftar partisi, config audio/wifi/NFC. **Hanya dipakai sebagai referensi**, tidak dibangun. |
-| DTB / DTBO | prebuilt dari `KimelaZX/device_itel_S666LN-kernel@sixteen` | DTS spesifik RS4 (panel, touch, kamera) tidak dipublikasikan. |
+| DTB / DTBO | prebuilt dari `riza220201/device_itel_S666LN-kernel@lineage-23.2` | DTS spesifik RS4 (panel, touch, kamera) tidak dipublikasikan. |
 | Rootfs | OTA UBports resmi (channel `arm64/android9plus`) | Port UT tidak membangun rootfs dari nol. Adaptasi per-device lewat overlay + kernel. |
 | Partisi | **Virtual A/B**, system di **super** dinamis | `AB_OTA_UPDATER=true`, `launch_with_vendor_ramdisk`, `BOARD_SUPER_PARTITION_GROUPS=mtk_dynamic_partitions`. |
 
