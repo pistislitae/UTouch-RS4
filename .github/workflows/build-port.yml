@@ -201,8 +201,12 @@ jobs:
       - name: Dependensi
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            curl jq e2fsprogs img2simg sudo tar xz-utils zstd
+          # img2simg sudah tidak ada di 24.04; penggantinya android-sdk-libsparse-utils.
+          for p in curl jq e2fsprogs sudo tar xz-utils zstd android-sdk-libsparse-utils; do
+            sudo apt-get install -y --no-install-recommends "$p" >/dev/null 2>&1 \
+              || echo "::warning::paket '$p' tidak tersedia"
+          done
+          command -v img2simg && echo "img2simg OK" || echo "::warning::img2simg tidak ada"
       - uses: actions/download-artifact@v4
         with:
           name: utouch-rs4-images
