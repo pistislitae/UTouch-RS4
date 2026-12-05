@@ -70,11 +70,20 @@ jobs:
           echo "--- prebuilt di repo ---"; ls -lh prebuilt/ || true
 
       # ── opsional: build kernel Halium dari source ──────────────────────────
-      - name: Swap 8 GB (untuk full-LTO link kernel)
+      - name: Tambah swap (full-LTO link butuh RAM besar)
         if: inputs.kernel_mode == 'build'
+        # Runner GitHub sudah menyediakan ~3 GB swap di /swapfile, jadi fallocate ke
+        # path itu gagal ("Text file busy"). Buat swapfile terpisah + tambah bila perlu.
         run: |
-          sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile
-          sudo mkswap /swapfile && sudo swapon /swapfile && free -h
+          sudo swapoff /swapfile 2>/dev/null || true
+          if [ ! -f /swapfile-extra ]; then
+            sudo fallocate -l 8G /swapfile-extra || sudo dd if=/dev/zero of=/swapfile-extra bs=1M count=8192
+            sudo chmod 600 /swapfile-extra
+            sudo mkswap /swapfile-extra
+          fi
+          sudo swapon /swapfile-extra || true
+          sudo swapon /swapfile 2>/dev/null || true
+          free -h; df -h / | tail -1
 
       - name: Cache toolchain clang
         if: inputs.kernel_mode == 'build'

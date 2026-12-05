@@ -81,7 +81,11 @@ fi
 
 # ── Build ────────────────────────────────────────────────────────────────────
 log "Build varian 'droidian' (Halium-ready) — ini yang panjang"
-./build.sh droidian $PACK
+# JOBS: puncak memori ada di full-LTO link. Runner 4 core/16 GB + 8 GB swap aman
+# dengan JOBS=4; kalau runner lebih kecil, set JOBS=2 lewat env.
+: "${JOBS:=$(nproc)}"
+log "paralelisme: JOBS=$JOBS  (nproc=$(nproc))"
+JOBS="$JOBS" ./build.sh droidian $PACK
 
 CANDIDATE="$(ls -1 out/droidian/*Image.gz 2>/dev/null | head -1 || true)"
 [ -n "$CANDIDATE" ] || CANDIDATE="$(find .build out/droidian -maxdepth 3 -name 'Image.gz' 2>/dev/null | head -1 || true)"
