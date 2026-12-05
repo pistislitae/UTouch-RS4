@@ -96,8 +96,9 @@ jobs:
         # path itu gagal ("Text file busy"). Buat swapfile terpisah + tambah bila perlu.
         run: |
           sudo swapoff /swapfile 2>/dev/null || true
-          if [ ! -f /swapfile-extra ]; then
-            sudo fallocate -l 12G /swapfile-extra || sudo dd if=/dev/zero of=/swapfile-extra bs=1M count=12288
+          if [ ! -f /swapfile-extra ] || [ "$(stat -c%s /swapfile-extra 2>/dev/null || echo 0)" -lt 16000000000 ]; then
+            sudo swapoff /swapfile-extra 2>/dev/null || true
+            sudo fallocate -l 16G /swapfile-extra || sudo dd if=/dev/zero of=/swapfile-extra bs=1M count=16384
             sudo chmod 600 /swapfile-extra
             sudo mkswap /swapfile-extra
           fi
