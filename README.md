@@ -20,7 +20,12 @@ terverifikasi tentang device ini — bukan copy-paste dari port lain.
 > Ikuti [`docs/03-FLASHING-DAN-TESTING.md`](docs/03-FLASHING-DAN-TESTING.md)
 > (backup wajib dulu — device belum pernah di-flash ROM/kernel custom).
 
----|---|---|
+---
+
+## Ringkasan keputusan (dan alasannya)
+
+| Keputusan | Pilihan | Alasan singkat |
+|---|---|---|
 | Versi Halium | **13** | RS4 = Android 13 (`ro.build.version.release=13`), vendor blobs API 33 → `gbinder.conf ApiLevel=33`. Rootfs UT 24.04-2.x. |
 | Sumber kernel | **GKI 5.10 android12-9** (`riza220201/itel-rs4-kernel@5.10`) varian **`droidian`** | Modul `vendor_dlkm` RS4 hanya load pada satu ABI: `module_layout=0x7c24b32d`. Tree itu memverifikasi 198/198 modul dan punya fragment `droidian` (USER_NS/PID_NS/DEVTMPFS/VT/CMDLINE_EXTEND) yang dibutuhkan Halium. **Kernel prebuilt varian `vanilla` TIDAK bisa dipakai** — config ter-embed-nya `USER_NS=n DEVTMPFS=n VT=n APPARMOR=n` (saya ekstrak & verifikasi). |
 | Device tree Android | `Evolution-X-Devices/device_itel_S666LN@bka` | Sumber geometri boot, cmdline, daftar partisi, config audio/wifi/NFC. **Hanya dipakai sebagai referensi**, tidak dibangun. |
