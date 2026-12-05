@@ -97,13 +97,19 @@ jobs:
         run: |
           sudo swapoff /swapfile 2>/dev/null || true
           if [ ! -f /swapfile-extra ]; then
-            sudo fallocate -l 8G /swapfile-extra || sudo dd if=/dev/zero of=/swapfile-extra bs=1M count=8192
+            sudo fallocate -l 12G /swapfile-extra || sudo dd if=/dev/zero of=/swapfile-extra bs=1M count=12288
             sudo chmod 600 /swapfile-extra
             sudo mkswap /swapfile-extra
           fi
           sudo swapon /swapfile-extra || true
           sudo swapon /swapfile 2>/dev/null || true
-          free -h; df -h / | tail -1
+          # Full-LTO link vmlinux.o butuh beberapa GB sekaligus. Tanpa tweak ini
+          # tekanan memori bisa memicu OOM-killer yang justru membunuh agen runner
+          # (gejalanya: "The runner has received a shutdown signal" tepat saat LTO).
+          echo 60 | sudo tee /proc/sys/vm/swappiness
+          echo 10 | sudo tee /proc/sys/vm/vfs_cache_pressure
+          echo 100 | sudo tee /proc/sys/vm/watermark_boost_factor 2>/dev/null || true
+          echo "--- swap ---"; swapon --show; free -h
 
       - name: Cache toolchain clang
         if: inputs.kernel_mode == 'build'

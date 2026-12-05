@@ -97,11 +97,16 @@ fi
 
 # ── Build ────────────────────────────────────────────────────────────────────
 log "Build varian 'droidian' (Halium-ready) — ini yang panjang"
-# JOBS: puncak memori ada di full-LTO link. Runner 4 core/16 GB + 8 GB swap aman
-# dengan JOBS=4; kalau runner lebih kecil, set JOBS=2 lewat env.
+# JOBS: puncak memori ada di full-LTO link (satu proses clang raksasa). Runner
+# 4 core/16 GB + 12 GB swap: JOBS=4 untuk kompilasi, tapi tahap LTO dibatasi.
+# Kalau runner lebih kecil, set JOBS=2 lewat env.
 : "${JOBS:=$(nproc)}"
 log "paralelisme: JOBS=$JOBS  (nproc=$(nproc))"
-JOBS="$JOBS" ./build.sh droidian $PACK
+# LTO_NUM_JOBS dibaca build.sh kernel (membatasi parallelism saat LTO/link).
+LTO_JOBS="${LTO_JOBS:-2}"
+export LTO_NUM_JOBS="$LTO_JOBS" LTO_JOBS
+log "LTO paralelisme: $LTO_JOBS (menekan puncak RAM saat link vmlinux.o)"
+JOBS="$JOBS" ./build.sh droidian $PACK 2>&1 | tee "$WORKDIR/kernel-build.log"
 
 CANDIDATE="$(ls -1 out/droidian/*Image.gz 2>/dev/null | head -1 || true)"
 [ -n "$CANDIDATE" ] || CANDIDATE="$(find .build out/droidian -maxdepth 3 -name 'Image.gz' 2>/dev/null | head -1 || true)"
