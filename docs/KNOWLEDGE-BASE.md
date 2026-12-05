@@ -9,6 +9,31 @@ Kalau firmware/sumber berubah, perbarui tabel ini.
 |---|---|---|---|
 | `Evolution-X-Devices/device_itel_S666LN` | `bka` (push 2026-06-29) | ada | geometri boot, cmdline, fstab, configs |
 | `KimelaZX/device_itel_S666LN` | — | **404** | — |
+## ⚠️ Koreksi sumber modul (2026-12-05) — WAJIB dibaca
+
+Set modul dari `KimelaZX/device_itel_S666LN-kernel@sixteen` (dipakai di catatan
+awal di bawah) adalah **firmware LAMA**: vermagic `5.10.226-android12-9-02192-…`.
+Device ini (build stock 251212V1661) memakai **`5.10.237-android12-9-gf280f42a626b`**
+— nilai yang juga dipin di `device.conf` kernel (`KMI_EXPECT_VERMAGIC`).
+Akibatnya gate ABI kernel menolaknya sebagai *wrong reference set* (bukan bug kernel;
+CRC tetap 0 mismatch).
+
+**Sumber yang benar:** `riza220201/device_itel_S666LN-kernel@lineage-23.2`
+
+| Isi | Jumlah | Path |
+|---|---|---|
+| modul `vendor_dlkm` (referensi ABI) | **198** (+5 lain di tree) | `modules/vendor_dlkm/*.ko` |
+| modul `vendor_boot` (first-stage, masuk vendor_boot) | **212** terdaftar, **206** diunduh | `modules/vendor_boot/*.ko` |
+| `modules.load` / `modules.load.recovery` | ada | `modules/vendor_boot/` |
+| DTB / DTBO | ada | `dtb/mt6789.dtb`, `dtbo.img` |
+
+Dua modul dibangun maintainer sendiri sehingga vermagic-nya beda dan **wajib**
+masuk `KMI_VERMAGIC_EXCEPTIONS`: `mali_kbase_mt6789.ko` (bawaan tree) dan
+`mtk_gpufreq_mt6789.ko` (ditambahkan `scripts/build-kernel-gki.sh` dengan
+mem-patch `device.conf` — export dari environment ditimpa build.sh).
+
+---
+
 | `KimelaZX/device_itel_S666LN-kernel` | `sixteen` (push 2026-10-17) | ada | DTB/DTBO, 198 modul vendor_dlkm |
 | `riza220201/itel-rs4-kernel` | `5.10` | ada | kernel GKI 5.10 + varian `droidian` |
 | `ubports/porting/reference-device-ports/halium13/volla-tablet/volla-mimir` | `main` | ada | cetak biru overlay Halium MTK |
