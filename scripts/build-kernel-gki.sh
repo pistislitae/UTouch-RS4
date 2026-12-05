@@ -126,6 +126,19 @@ grep -q 'mtk_gpufreq_mt6789.ko' device.conf \
     || die "gagal menambahkan pengecualian vermagic ke device.conf"
 ok "pengecualian vermagic: $(grep -o '"[^"]*"' device.conf | tail -1)"
 
+# AppArmor (dan beberapa opsi murah) TIDAK ada di config/droidian.fragment milik
+# tree kernel — hanya USER_NS/PID_NS/DEVTMPFS/VT. Padahal Ubuntu Touch memakai
+# AppArmor untuk confinement app, dan scripts/check-halium-config.sh menandainya
+# sebagai satu-satunya item "wajib" yang KURANG. build.sh meng-compose config dari
+# $KDIR/config/<variant>.fragment, jadi tambahan disisipkan di file itu.
+EXTRA_FRAG="$PROJ_ROOT/config/halium-extra.fragment"
+if [ -f "$EXTRA_FRAG" ] && [ -f config/droidian.fragment ]; then
+    cp -f config/droidian.fragment config/droidian.fragment.orig
+    { echo ""; echo "# ── tambahan UTouch-RS4 (scripts/build-kernel-gki.sh) ──";
+      grep -vE '^\s*$' "$EXTRA_FRAG" ; } >> config/droidian.fragment
+    ok "fragment tambahan disisipkan ke config/droidian.fragment ($(grep -c '^CONFIG_' "$EXTRA_FRAG") opsi)"
+fi
+
 # ── Build ────────────────────────────────────────────────────────────────────
 log "Build varian 'droidian' (Halium-ready) — ini yang panjang"
 # JOBS: puncak memori ada di full-LTO link (satu proses clang raksasa). Runner

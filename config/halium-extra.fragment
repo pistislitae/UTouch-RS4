@@ -1,0 +1,23 @@
+# config/halium-extra.fragment
+#
+# Opsi yang DIBUTUHKAN Ubuntu Touch tetapi tidak ada di varian `droidian`
+# bawaan tree kernel (varian itu hanya menambah USER_NS/PID_NS/DEVTMPFS/VT).
+# Disisipkan oleh scripts/build-kernel-gki.sh ke fragments.append, jadi:
+#   * KMI-inert — tidak mengubah struct/CFI yang di-CRC modul vendor;
+#   * tetap divalidasi kmi_gate (module_layout + 198 modul + CRC per simbol).
+#
+# Konfirmasi kebutuhan: scripts/check-halium-config.sh menandai AppArmor sebagai
+# satu-satunya item "wajib" yang KURANG pada config droidian.
+
+# ── confinement app Ubuntu Touch ─────────────────────────────────────────────
+CONFIG_SECURITY=y
+CONFIG_SECURITY_APPARMOR=y
+CONFIG_SECURITY_APPARMOR_HASH=y
+CONFIG_SECURITY_APPARMOR_HASH_DEFAULT=y
+CONFIG_DEFAULT_SECURITY_APPARMOR=y
+CONFIG_LSM="lockdown,yama,integrity,apparmor,bpf"
+
+# ── dianjurkan (murah, sering dipakai komponen UT) ───────────────────────────
+CONFIG_SQUASHFS=y
+CONFIG_SQUASHFS_XZ=y
+CONFIG_BT_HCIVHCI=y
