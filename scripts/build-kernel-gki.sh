@@ -45,6 +45,22 @@ cd "$KDIR"
 log "Toolchain (Neutron clang 24, sha256-pinned)"
 [ -d toolchain ] || ./fetch-toolchain.sh
 
+# Neutron clang 24 dibangun untuk glibc baru. Di runner lama (22.04 / glibc 2.35)
+# binernya langsung gagal ("GLIBC_2.38 not found") dan build mati di olddefconfig.
+# Deteksi di sini, lalu fallback ke AOSP clang-r416183b (clang 12 = compiler stock
+# MTK; CFI type-id-nya sudah diverifikasi sama oleh maintainer kernel).
+CLANG_DIR_DEFAULT="$(ls -d toolchain/neutron-clang-* 2>/dev/null | head -1)"
+if [ -n "$CLANG_DIR_DEFAULT" ] && ! "$CLANG_DIR_DEFAULT/bin/clang" --version >/dev/null 2>&1; then
+    warn "clang Neutron tidak bisa dijalankan di host ini (glibc terlalu lama) -> fallback"
+    warn "ke clang-r416183b (AOSP clang 12). Untuk hasil persis maintainer, pakai runner"
+    warn "ubuntu-24.04 (glibc >= 2.38)."
+    CLANG_VER=clang-r416183b ./fetch-toolchain.sh
+    export CLANG_DIR="$PWD/toolchain/clang-r416183b"
+    "$CLANG_DIR/bin/clang" --version | head -1 || die "clang fallback pun tidak bisa jalan"
+else
+    ok "clang: $("$CLANG_DIR_DEFAULT/bin/clang" --version 2>/dev/null | head -1)"
+fi
+
 # ── Siapkan base config stock RS4 ────────────────────────────────────────────
 mkdir -p .build/ikconfig
 if [ -n "$BOOT_IMG" ]; then

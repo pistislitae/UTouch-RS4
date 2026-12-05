@@ -49,22 +49,27 @@ jobs:
   # ═══════════════════════════════════════════════════════════════════════════
   build:
     name: Rakit image Ubuntu Touch
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Dependensi dasar
+        # Install per paket: kalau satu nama paket tidak ada di distro runner,
+        # job tetap lanjut (dulu libtinfo5 hilang di 24.04 dan mematikan semuanya).
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential ca-certificates cpio curl e2fsprogs fakeroot \
-            flex git jq kmod libelf-dev libssl-dev libtinfo5 lz4 pahole \
-            libbpf-dev python3 python3-pyelftools sudo tar unzip wget xz-utils zstd \
-            android-sdk-libsparse-utils
+          for p in bc bison build-essential ca-certificates cpio curl e2fsprogs fakeroot \
+                   flex git jq kmod libelf-dev libssl-dev lz4 pahole libbpf-dev \
+                   python3 python3-pyelftools sudo tar unzip wget xz-utils zstd \
+                   android-sdk-libsparse-utils; do
+            sudo apt-get install -y --no-install-recommends "$p" >/dev/null 2>&1 \
+              || echo "::warning::paket '$p' tidak tersedia"
+          done
           python3 -c "import elftools; print('pyelftools OK')"
-          for c in fakeroot lz4 cpio depmod img2simg zstd; do printf '%-10s %s\n' "$c" "$(command -v $c)"; done
+          for c in fakeroot lz4 cpio depmod img2simg zstd; do printf '%-10s %s\n' "$c" "$(command -v $c || echo MISSING)"; done
+          echo "glibc: $(ldd --version | head -1)"
 
       - name: Ringkasan lingkungan
         run: |
@@ -169,7 +174,7 @@ jobs:
     name: Rootfs Ubuntu Touch (ubuntu.img)
     needs: build
     if: inputs.build_rootfs
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
