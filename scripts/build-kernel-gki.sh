@@ -148,19 +148,24 @@ cp -f "$CANDIDATE" "$PREBUILT/Image.gz"
 ok "kernel: $PREBUILT/Image.gz"
 
 # ── Verifikasi bahwa hasilnya benar-benar layak Halium ───────────────────────
+# build.sh mem-publish ke <tree-kernel>/out/droidian/, bukan akar repo kita.
+built_config() {
+    local c
+    for c in "$KDIR/out/droidian/kernel.config" \
+             "$PROJ_ROOT/out/droidian/kernel.config" \
+             $(ls -1 "$KDIR"/.build/out-*/[.]config 2>/dev/null); do
+        [ -f "$c" ] && { printf '%s' "$c"; return 0; }
+    done
+    return 1
+}
+
 log "Preflight Halium pada kernel hasil build"
 "$PROJ_ROOT/scripts/fetch-prebuilt-kernel.sh" --extract-config "$PREBUILT/Image.gz" >/dev/null 2>&1 || true
 # Preflight HARUS membaca config KERNEL HASIL BUILD (out/droidian/kernel.config),
 # bukan stock.config — stock memang belum punya USER_NS/PID_NS dsb, jadi memakai
 # stock membuat laporan selalu "belum siap" dan BUILD-INFO menandai kernel yang
 # sebenarnya Halium-ready sebagai placeholder.
-BUILT_CONFIG="$PROJ_ROOT/out/droidian/kernel.config"
-PREFLIGHT_CFG=""
-if [ -f "$BUILT_CONFIG" ]; then
-    PREFLIGHT_CFG="$BUILT_CONFIG"
-else
-    PREFLIGHT_CFG="$(ls -1 .build/out-*/[.]config 2>/dev/null | head -1 || true)"
-fi
+PREFLIGHT_CFG="$(built_config || true)"
 if [ -n "$PREFLIGHT_CFG" ] && [ -f "$PREFLIGHT_CFG" ]; then
     log "Preflight memakai config hasil build: ${PREFLIGHT_CFG#$PWD/}"
     cp -f "$PREFLIGHT_CFG" "$WORKDIR/kernel.config"
@@ -177,12 +182,12 @@ find . -name 'Module.symvers' -newer "$CANDIDATE" -exec cp {} "$WORKDIR/Module.s
 # perakitan membaca prebuilt/kernel.config. Kalau dibiarkan, yang tersimpan adalah
 # config STOCK (mis. "-Riza-vanilla") sehingga kernel Halium-ready terlihat
 # seperti placeholder — persis kesalahan yang terjadi sebelum ini.
-BUILT_CONFIG="$PROJ_ROOT/out/droidian/kernel.config"
-if [ -f "$BUILT_CONFIG" ]; then
+BUILT_CONFIG="$(built_config || true)"
+if [ -n "$BUILT_CONFIG" ] && [ -f "$BUILT_CONFIG" ]; then
     cp -f "$BUILT_CONFIG" "$PREBUILT/kernel.config"
     ok "config hasil build disimpan: prebuilt/kernel.config ($(grep -m1 '^CONFIG_LOCALVERSION=' "$PREBUILT/kernel.config" || echo 'versi ?'))"
 else
-    warn "out/droidian/kernel.config tidak ada — prebuilt/kernel.config dibiarkan apa adanya"
+    warn "config hasil build tidak ditemukan — prebuilt/kernel.config dibiarkan apa adanya"
 fi
 
 {
