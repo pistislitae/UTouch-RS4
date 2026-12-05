@@ -1,0 +1,44 @@
+# Modul yang dibutuhkan initramfs/first-stage Halium, di luar daftar stock MTK.
+#
+# ⚠️ FAKTA TERVERIFIKASI tentang RS4 (jangan diubah tanpa bukti baru):
+#   * `dm-mod`, `dm-crypt`, `dm-verity`, `overlayfs`, `ext4`, `f2fs`, `loop`,
+#     USB gadget (`libcomposite`, `usb_f_fs`, `usb_f_mtp`) TIDAK ADA sebagai modul
+#     di set 206 modul first-stage RS4, dan juga tidak di 198 modul vendor_dlkm.
+#     Kesimpulan: di kernel RS4 semuanya **built-in** (=y), termasuk OTA Android
+#     yang memakai dynamic partitions + vbmeta. Jadi TIDAK boleh ditandai #REQUIRED:
+#     kalau modulnya memang built-in, tidak akan pernah ada sebagai .ko.
+#   * Modul yang ADA dan relevan: ext4 (built-in), overlay, squashfs, erofs,
+#     usb-storage, hid/usbhid, ledtrig. Daftar di bawah hanya "usaha terbaik":
+#     yang tidak ada dilewati tanpa error.
+#   * Kalau rootfs UT ternyata butuh driver yang tidak ada, itu harus dibuktikan
+#     dari log initramfs (docs/05 §D), lalu konfigurasi ulang kernel — bukan
+#     diasumsikan dari port lain.
+#
+# Format: satu nama modul per baris, tanpa .ko. `#REQUIRED: nama` = port berhenti
+# bila modul tidak ada (pakai hanya untuk hal yang benar-benar terbukti modul).
+
+loop
+dm-mod
+dm-crypt
+dm-verity
+dm-snapshot
+overlay
+squashfs
+erofs
+ext4
+f2fs
+lz4
+lz4_compress
+zstd
+zstd_compress
+xxhash_generic
+crc32c_generic
+usb-storage
+uas
+hid-generic
+usbhid
+libcomposite
+configfs
+usb_f_fs
+usb_f_mtp
+usb_f_rndis

@@ -1,0 +1,113 @@
+#!/bin/bash
+# scripts/build-kernel-gki.sh — build kernel HALIUM-READY untuk RS4.
+#
+# Ini langkah yang wajib. Kernel Android (varian "vanilla") tidak bisa boot Halium:
+# config ter-embed-nya punya USER_NS=n, PID_NS=n, DEVTMPFS=n, VT=n, APPARMOR=n.
+# Varian "droidian" di tree kernel menambahkan semuanya + module_blacklist
+# (scp/camera_dip/swpm) dan tetap lolos ABI gate 198 modul (0x7c24b32d).
+#
+# Sumber base config — tiga jalur, otomatis:
+#   1. prebuilt/boot-stock.img          (paling akurat; kalau Anda punya)
+#   2. workdir/stock.config             (hasil --extract-config)
+#   3. diambil otomatis dari Image rilis Riza (config RS4 ter-embed: IKCFG_ST)
+#      -> tidak wajib punya boot.img stock sama sekali.
+#
+# Resource: full-LTO link, ~20–40 menit, puncak RAM tinggi (pakai swap di CI).
+#
+# Pakai:
+#   ./scripts/build-kernel-gki.sh                 # auto ambil config
+#   ./scripts/build-kernel-gki.sh --pack          # + boot.img & AnyKernel3
+#   ./scripts/build-kernel-gki.sh --from-boot prebuilt/boot-stock.img
+set -euo pipefail
+. "$(dirname "$0")/lib/common.sh"
+
+PACK=""; BOOT_IMG=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --pack) PACK="--pack" ;;
+        --from-boot) BOOT_IMG="$2"; shift ;;
+        -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+        *) die "argumen tidak dikenal: $1" ;;
+    esac
+    shift
+done
+
+require_cmds git make python3 flex bison bc
+
+KDIR="$WORKDIR/itel-rs4-kernel"
+if [ ! -d "$KDIR" ]; then
+    log "Clone kernel tree (submodule kernel/common = GKI android12-5.10-lts)"
+    git clone --recursive --depth 1 -b 5.10 \
+        https://github.com/riza220201/itel-rs4-kernel "$KDIR"
+fi
+cd "$KDIR"
+
+log "Toolchain (Neutron clang 24, sha256-pinned)"
+[ -d toolchain ] || ./fetch-toolchain.sh
+
+# ── Siapkan base config stock RS4 ────────────────────────────────────────────
+mkdir -p .build/ikconfig
+if [ -n "$BOOT_IMG" ]; then
+    log "Base config dari boot.img: $BOOT_IMG"
+    cp -f "$BOOT_IMG" ./boot.img
+    ./extract-config.sh
+elif [ -f "$PROJ_ROOT/prebuilt/boot-stock.img" ]; then
+    log "Base config dari prebuilt/boot-stock.img"
+    cp -f "$PROJ_ROOT/prebuilt/boot-stock.img" ./boot.img
+    ./extract-config.sh
+elif [ -f "$PROJ_ROOT/workdir/stock.config" ]; then
+    log "Base config dari workdir/stock.config (hasil --extract-config)"
+    cp -f "$PROJ_ROOT/workdir/stock.config" .build/ikconfig/stock.config
+else
+    log "Tidak ada boot.img/config — mengambil config ter-embed dari Image rilis RS4"
+    "$PROJ_ROOT/scripts/fetch-prebuilt-kernel.sh" --extract-config \
+        "${PREBUILT}/Image.gz" 2>/dev/null \
+      || "$PROJ_ROOT/scripts/fetch-prebuilt-kernel.sh" --rizaboot
+    [ -f "$PROJ_ROOT/workdir/stock.config" ] \
+        || die "gagal memperoleh config stock RS4"
+    cp -f "$PROJ_ROOT/workdir/stock.config" .build/ikconfig/stock.config
+fi
+grep -q '^CONFIG_CFI_CLANG=y' .build/ikconfig/stock.config \
+    || die "config tanpa CONFIG_CFI_CLANG=y — bukan config kernel RS4/GKI yang benar"
+
+# ── Serahkan modul vendor ke gate ABI tree kernel (198 modul) ────────────────
+if [ -d "$WORKDIR/vendor-ko" ]; then
+    mkdir -p .build/vendor_dlkm
+    cp -f "$WORKDIR/vendor-ko"/*.ko .build/vendor_dlkm/ 2>/dev/null || true
+    ok "vendor_dlkm referensi: $(ls .build/vendor_dlkm/*.ko 2>/dev/null | wc -l) modul"
+else
+    warn "workdir/vendor-ko belum ada — gate ABI hanya memeriksa module_layout"
+fi
+
+# ── Build ────────────────────────────────────────────────────────────────────
+log "Build varian 'droidian' (Halium-ready) — ini yang panjang"
+./build.sh droidian $PACK
+
+CANDIDATE="$(ls -1 out/droidian/*Image.gz 2>/dev/null | head -1 || true)"
+[ -n "$CANDIDATE" ] || CANDIDATE="$(find .build out/droidian -maxdepth 3 -name 'Image.gz' 2>/dev/null | head -1 || true)"
+[ -n "$CANDIDATE" ] || die "Image.gz tidak ditemukan setelah build — cek out/droidian/ dan .build/logs/"
+
+mkdir -p "$PREBUILT"
+cp -f "$CANDIDATE" "$PREBUILT/Image.gz"
+ok "kernel: $PREBUILT/Image.gz"
+
+# ── Verifikasi bahwa hasilnya benar-benar layak Halium ───────────────────────
+log "Preflight Halium pada kernel hasil build"
+"$PROJ_ROOT/scripts/fetch-prebuilt-kernel.sh" --extract-config "$PREBUILT/Image.gz" >/dev/null 2>&1 || true
+if [ -f "$WORKDIR/stock.config" ]; then
+    "$PROJ_ROOT/scripts/check-halium-config.sh" "$WORKDIR/stock.config" \
+        || warn "preflight belum lolos — periksa config/droidian.fragment dan ulangi"
+fi
+
+# Simpan symvers untuk gate ABI port
+find . -name 'Module.symvers' -newer "$CANDIDATE" -exec cp {} "$WORKDIR/Module.symvers" \; 2>/dev/null || true
+
+{
+    echo "kernel_source=riza220201/itel-rs4-kernel@5.10"
+    echo "variant=droidian"
+    echo "config_source=$([ -n "$BOOT_IMG" ] && echo "$BOOT_IMG" || echo "stock.config (embedded IKCFG)")"
+    sha256sum "$PREBUILT/Image.gz"
+    echo "built_utc=$(date -u +%FT%TZ)"
+} > "$PREBUILT/kernel-provenance.txt"
+ok "provenans: $PREBUILT/kernel-provenance.txt"
+log "Langkah berikutnya: ./scripts/build-port.sh"

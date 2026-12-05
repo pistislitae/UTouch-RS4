@@ -1,0 +1,109 @@
+##########
+# deviceinfo — Ubuntu Touch / Halium 13 port for the Itel RS4 (S666LN / MT6789)
+#
+# Everything here is derived from measured facts about the device, not from the
+# MT8781 (Volla Tablet / "mimir") port copied blindly. See docs/02-ANALISA-TEKNIS.md
+# for the reasoning behind every non-obvious value, and docs/05-TROUBLESHOOTING.md
+# for what to change when a specific step fails.
+#
+# Sumber data:
+#   * Android dt  : Evolution-X-Devices/device_itel_S666LN @ bka (BoardConfig.mk, lineage_S666LN.mk)
+#   * Kernel arts : KimelaZX/device_itel_S666LN-kernel @ sixteen (dtb/dtbo/ramdisk/vendor_dlkm)
+#   * Boot kernel : riza220201/itel-rs4-kernel @ 5.10 (GKI 5.10 + droidian/Halium fragment)
+#   * Reference   : UBports volla-mimir (MT8781 = MT6789 tablet sibling, Halium 13, kernel 5.10.198)
+##########
+
+# ── Basic device information ───────────────────────────────────────────────────
+deviceinfo_name="Itel RS4"
+deviceinfo_manufacturer="Itel"
+deviceinfo_codename="S666LN"
+deviceinfo_arch="aarch64"
+
+# Ubuntu Touch release als rootfs (24.04 2.x = rilis aktif; focal EOL untuk port baru)
+deviceinfo_ubuntu_touch_release="24.04-2.x"
+
+# Android 13 userspace (ro.build.version.release=13) -> Halium 13.
+# Teknis: libhybris harus cocok dengan API level vendor blobs (gbinder ApiLevel=33).
+deviceinfo_halium_version="13"
+
+# ── Kernel ─────────────────────────────────────────────────────────────────────
+# Kita tidak membangun kernel dari source MTK Itel (tidak dipublikasikan), melainkan
+# dari tree GKI 5.10 yang sudah memverifikasi ABI vendor RS4 (module_layout
+# 0x7c24b32d, 198/198 modul vendor_dlkm) dan sudah menyiapkan varian "droidian"
+# (USER_NS/PID_NS/DEVTMPFS/VT/CMDLINE_EXTEND + module_blacklist) untuk Halium.
+#
+# Variant di-build manual:  ./build.sh droidian
+# lalu Image.gz disalin ke ./prebuilt/Image.gz  (lihat docs/04-BUILD-GITHUB-ACTIONS.md)
+#
+# Jika Anda memilih untuk TIDAK membangun kernel sendiri, lihat scripts/fetch-prebuilt-kernel.sh
+# dan set deviceinfo_kernel_skip_build="true" (didukung oleh scripts/build-port.sh).
+deviceinfo_kernel_source="https://github.com/riza220201/itel-rs4-kernel"
+deviceinfo_kernel_source_branch="5.10"
+# build.sh milik tree itu tidak memakai make <defconfig>; variabel ini hanya dipakai
+# oleh build-kernel.sh UBports bila Anda menempuh jalur build langsung (Tier C).
+deviceinfo_kernel_defconfig="gki_defconfig"
+
+# clang: tree kernel memakai Neutron clang 24 (LLVM f42c87ba) via fetch-toolchain.sh.
+# r416183b (clang 12) = compiler stock + compiler modul vendor -> pilihan aman/identik.
+deviceinfo_kernel_clang_compile="true"
+deviceinfo_kernel_llvm_compile="true"
+deviceinfo_kernel_clang_branch="android12L-gsi"
+deviceinfo_kernel_clang_revision="r416183b"
+
+# Kernel image sudah gzip (stock RS4 = gzip, sesuai device.conf KERNEL_FMT="gzip")
+deviceinfo_kernel_image_name="Image.gz"
+
+# header v4 => cmdline kernel ada di vendor_boot, bukan boot.img
+deviceinfo_bootimg_header_version="4"
+
+# bootopt dari BoardConfig.mk. systempart=/dev/mapper/system WAJIB: super partition
+# dinamis (BOARD_SUPER_PARTITION_GROUPS := mtk_dynamic_partitions, virtual A/B).
+deviceinfo_kernel_vendor_cmdline="bootopt=64S3,32N2,64N2 systempart=/dev/mapper/system"
+deviceinfo_kernel_cmdline=""
+
+# ── Boot image geometry (langsung dari BoardConfig.mk) ─────────────────────────
+deviceinfo_flash_pagesize="4096"
+deviceinfo_flash_offset_base="0x3fff8000"
+deviceinfo_flash_offset_kernel="0x00008000"
+deviceinfo_flash_offset_ramdisk="0x26f08000"
+deviceinfo_flash_offset_tags="0x07c88000"
+deviceinfo_flash_offset_dtb="0x07c88000"
+deviceinfo_bootimg_partition_size="67108864"      # BOARD_BOOTIMAGE_PARTITION_SIZE
+deviceinfo_vendor_boot_partition_size="67108864"  # BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE
+deviceinfo_bootimg_os_version="13"
+# Ambil PERSIS dari: unpack_bootimg.py --boot_img stock_boot.img  (jangan menebak)
+deviceinfo_bootimg_os_patch_level="2025-01-05"
+
+# ── Ramdisk ────────────────────────────────────────────────────────────────────
+# BOARD_RAMDISK_USE_LZ4 := true
+deviceinfo_ramdisk_compression="lz4"
+
+# ── DTB / DTBO (prebuilt, dari device_itel_S666LN-kernel@sixteen) ──────────────
+# PENTING (terverifikasi 2026-12-05): file `dtb/mt6789.dtb` di repo kernel RS4 BUKAN
+# FDT mentah, melainkan DTBO table (big-endian, magic 0xd7b7ab1e) berisi 1 FDT
+# "mediatek,MT6789". Model RS4 sendiri (panel FT8057S/TD4160, touch, dsb) dipilih
+# oleh OVERLAY di dtbo.img saat boot, bukan oleh DTB base.
+# -> scripts/fetch-dt.sh mengekstrak FDT mentah ke prebuilt/mt6789.fdt.dtb.
+# (kalau Anda memakai dtb dari kernel tree riza, path-nya arch/arm64/boot/dts/mediatek/mt6789.dtb)
+deviceinfo_bootimg_prebuilt_dtb="prebuilt/mt6789.fdt.dtb"
+deviceinfo_prebuilt_dtbo="prebuilt/dtbo.img"
+deviceinfo_has_recovery_partition="false"          # RS4 tidak punya partisi recovery
+
+# Recovery UBports terpadu (unified). URL di deviceinfo.sample UBports SUDAH 404
+# (path job berubah) — saya verifikasi URL yang masih hidup (HTTP 206 = OK).
+deviceinfo_use_unified_recovery="true"
+deviceinfo_unified_recovery_ui_density="xxhdpi"   # 720x1612 @273-292 dpi
+deviceinfo_prebuilt_recovery_ramdisk_source="https://ci.ubports.com/job/UBportsCommunityPortsJenkinsCI/job/ubports%2Fporting%2Fcommunity-ports%2Fjenkins-ci%2Fgeneric_arm64/job/halium-13.0/lastSuccessfulBuild/artifact/ramdisk-recovery.img"
+deviceinfo_recovery_ramdisk_compression="gzip"
+
+# ── Rootfs / partisi ───────────────────────────────────────────────────────────
+deviceinfo_rootfs_image_sector_size="4096"
+# system ada di dalam super (dynamic). BOARD_SUPER_PARTITION_SIZE=9126805504.
+# Super dibagi ke odm_dlkm+product+system+system_ext+vendor+vendor_dlkm, jadi rootfs
+# TIDAK boleh lebih dari sisa ruang. Mulai konservatif; naikkan hanya setelah
+# `lpdump` di device menunjukkan ruang kosong.
+deviceinfo_system_partition_size="3584M"
+
+deviceinfo_super_partition_size="9126805504"
+deviceinfo_super_partition_group="ubuntu"
+deviceinfo_use_overlaystore="true"

@@ -1,0 +1,68 @@
+# config/halium.config-rs4
+#
+# Fragment kernel untuk HALIUM di Itel RS4 (MT6789 / GKI 5.10 android12-9).
+# Diturunkan dari:
+#   * UBports halium.config (volla-mt6789 @ halium-12.0 branch)
+#   * config/droidian.fragment (riza220201/itel-rs4-kernel @ 5.10)
+#
+# ⚠️  ATURAN EMAS RS4: JANGAN PERNAH menyalakan CGROUP_DEVICE / CGROUP_PIDS.
+#     Keduanya menggeser layout struct di kernel -> CRC genksyms `module_layout`
+#     berubah -> 198 modul vendor_dlkm menolak load -> device tidak boot sama sekali
+#     (tanpa storage, tanpa display). UBports halium.config standar MENYALAKAN
+#     CONFIG_CGROUP_DEVICE=y, jadi fragment ini SENGAJA tidak mengambilnya.
+#     Kernel tree riza memverifikasi ini setiap build (kmi_gate).
+
+# ── Namespace / container (lxc-android) ───────────────────────────────────────
+CONFIG_NAMESPACES=y
+CONFIG_USER_NS=y
+CONFIG_PID_NS=y
+CONFIG_SYSVIPC=y
+CONFIG_NULL_TTY=y
+
+# ── /dev & konsol ─────────────────────────────────────────────────────────────
+# DEVTMPFS wajib: initramfs-tools + udev butuh /dev; MTK stock mematikan devtmpfs
+# karena Android membuat node sendiri.
+CONFIG_DEVTMPFS=y
+CONFIG_DEVTMPFS_MOUNT=y
+# VT wajib untuk compositor (wlroots/libseat butuh /dev/tty0 untuk ambil DRM master).
+CONFIG_VT=y
+CONFIG_VT_CONSOLE=y
+
+# ── Binder (Halium host <-> container Android) ────────────────────────────────
+CONFIG_ANDROID_BINDER_DEVICES="binder,hwbinder,vndbinder"
+
+# ── Keamanan ─────────────────────────────────────────────────────────────────
+# AppArmor: dipakai Ubuntu Touch untuk confinement app.
+CONFIG_SECURITY_APPARMOR=y
+CONFIG_DEFAULT_SECURITY_APPARMOR=y
+CONFIG_LSM="lockdown,yama,integrity,apparmor,bpf"
+
+# ── Filesystem rootfs UT ─────────────────────────────────────────────────────
+CONFIG_SQUASHFS=y
+CONFIG_SQUASHFS_FILE_DIRECT=y
+CONFIG_SQUASHFS_DECOMP_MULTI_PERCPU=y
+CONFIG_SQUASHFS_LZ4=y
+CONFIG_SQUASHFS_LZO=y
+CONFIG_SQUASHFS_XZ=y
+CONFIG_SQUASHFS_ZSTD=y
+CONFIG_EROFS_FS=y
+CONFIG_EXT4_FS=y
+CONFIG_F2FS_FS=y
+CONFIG_DM_CRYPT=y
+
+# ── Bluetooth HCI virt (untuk container) ─────────────────────────────────────
+CONFIG_BT_HCIVHCI=y
+
+# ── Netfilter untuk tethering/usb-moded ──────────────────────────────────────
+CONFIG_NETFILTER_XT_TARGET_CHECKSUM=y
+
+# ── Loopback v4l2 (kamera via container) — dari halium.config UBports ────────
+CONFIG_V4L2_LOOPBACK=m
+
+# ── USB gadget: MTP/ADB ke host Linux ────────────────────────────────────────
+CONFIG_USB_CONFIGFS=y
+CONFIG_USB_CONFIGFS_F_FS=y
+CONFIG_USB_CONFIGFS_F_MTP=y
+CONFIG_USB_CONFIGFS_RNDIS=y
+CONFIG_USB_F_RNDIS=y
+CONFIG_USB_GADGET=y

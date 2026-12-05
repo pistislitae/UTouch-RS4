@@ -1,0 +1,13 @@
+# Konfigurasi Lomiri/libdeviceinfo untuk itel RS4.
+# Basis: mimir (Volla Tablet) — dibedakan untuk form factor ponsel.
+S666LN:
+  Vendor: Itel
+  PrettyName: Itel RS4
+  DeviceType: phone
+  GridUnit: 16
+  OfonoPlugin: binder
+  OfonoImplementsIms: true
+  VibrateDurationExtraMs: 30
+  # Card arg mengikuti platform MTK yang sama dengan mimir (48 kHz, hw_volume off)
+  PulseaudioModulesDroid_ExtraCardArgs: "hw_volume=false rate=48000"
+  FilesystemEncryption: true

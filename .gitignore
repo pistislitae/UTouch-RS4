@@ -1,0 +1,19 @@
+# Artefak build & unduhan — tidak di-commit
+prebuilt/*
+!prebuilt/.gitkeep
+# KERNEL TERVERIFIKASI: sengaja ikut di-commit supaya siapa pun bisa build image
+# tanpa harus build kernel 30 menit lebih dulu (dan supaya CI verify cepat).
+!prebuilt/Image.gz
+!prebuilt/kernel-provenance.txt
+!prebuilt/kernel.config
+workdir/
+out/
+.build/
+*.log
+deviceinfo.ci
+
+# diunduh saat build (bukan sumber)
+ramdisk-recovery.img
+halium-boot-ramdisk.img
+build/
+rsa4096_*.pem

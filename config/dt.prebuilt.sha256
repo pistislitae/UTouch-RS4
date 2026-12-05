@@ -1,0 +1,6 @@
+0bac49225a9706c86e9edc64824a8fe24a1278a4a38b987da40209e2a03583ba  /home/user/itel_rs4_ubports/prebuilt/mt6789.dtb
+026cca71c2078486ae5f1a67bc62d07c872edca5b62cec8f783c9e1f16d83ffe  /home/user/itel_rs4_ubports/prebuilt/dtbo.img
+8bd045838b5f57f822bb63d23f49b24665691b754b35b4ffce324326755f6fa8  /home/user/itel_rs4_ubports/prebuilt/mt6789.fdt.dtb
+# Checksum artefak DTB/DTBO (KimelaZX/device_itel_S666LN-kernel@sixteen).
+# Diverifikasi 2026-12-05. prebuilt/ tidak di-commit; jalankan ./scripts/fetch-dt.sh
+# lalu bandingkan hasilnya dengan daftar ini.

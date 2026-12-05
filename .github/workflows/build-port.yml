@@ -1,0 +1,180 @@
+name: Build UTouch-RS4
+
+# Semua build & test dijalankan di runner GitHub — tidak perlu device maupun
+# environment lokal. Artefak yang dihasilkan:
+#   boot.img, vendor_boot.img, dtbo.img, device_S666LN.tar.xz, (opsional) ubuntu.img.zst
+#
+# Dua mode:
+#   prebuilt : rakit image memakai prebuilt/Image.gz di repo (cepat, ~10 menit)
+#              -> memvalidasi SELURUH perakitan image (ini yang diuji lebih dulu)
+#   build    : build kernel varian "droidian" (Halium-ready) dari source, lalu rakit
+#              image dengan kernel itu (~40-60 menit)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_mode:
+        description: "prebuilt = pakai prebuilt/Image.gz di repo | build = build kernel droidian dari source"
+        type: choice
+        options: [prebuilt, build]
+        default: prebuilt
+      strict_halium:
+        description: "true = berhenti kalau kernel bukan kernel Halium | false = boleh rakit image dgn kernel placeholder"
+        type: boolean
+        default: false
+      build_rootfs:
+        description: "Ikut membuat ubuntu.img (rootfs UT dari OTA UBports, ~15 menit, ~700 MB)"
+        type: boolean
+        default: false
+      rootfs_channel:
+        description: "Channel OTA Ubuntu Touch"
+        type: string
+        default: "24.04-2.x/arm64/android9plus/daily"
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+concurrency:
+  group: utouch-rs4-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEBIAN_FRONTEND: noninteractive
+
+jobs:
+  # ═══════════════════════════════════════════════════════════════════════════
+  build:
+    name: Rakit image Ubuntu Touch
+    runs-on: ubuntu-22.04
+    timeout-minutes: 300
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Dependensi dasar
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ca-certificates cpio curl e2fsprogs fakeroot \
+            flex git jq kmod libelf-dev libssl-dev libtinfo5 lz4 pahole \
+            libbpf-dev python3 python3-pyelftools sudo tar unzip wget xz-utils zstd \
+            android-sdk-libsparse-utils
+          python3 -c "import elftools; print('pyelftools OK')"
+          for c in fakeroot lz4 cpio depmod img2simg zstd; do printf '%-10s %s\n' "$c" "$(command -v $c)"; done
+
+      - name: Ringkasan lingkungan
+        run: |
+          nproc; free -h; df -h / | tail -1
+          echo "--- prebuilt di repo ---"; ls -lh prebuilt/ || true
+
+      # ── opsional: build kernel Halium dari source ──────────────────────────
+      - name: Swap 8 GB (untuk full-LTO link kernel)
+        if: inputs.kernel_mode == 'build'
+        run: |
+          sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile
+          sudo mkswap /swapfile && sudo swapon /swapfile && free -h
+
+      - name: Cache toolchain clang
+        if: inputs.kernel_mode == 'build'
+        uses: actions/cache@v4
+        with:
+          path: workdir/itel-rs4-kernel/toolchain
+          key: neutron-clang-v1
+
+      - name: Build kernel varian droidian (Halium-ready)
+        if: inputs.kernel_mode == 'build'
+        run: |
+          ./scripts/fetch-vendor-modules.sh
+          ./scripts/build-kernel-gki.sh
+          echo "=== ringkasan kernel ==="
+          cat prebuilt/kernel-provenance.txt || true
+          grep -E "CONFIG_(USER_NS|PID_NS|DEVTMPFS|VT|SECURITY_APPARMOR|CFI_CLANG|MODVERSIONS)=" \
+            prebuilt/kernel.config 2>/dev/null || true
+
+      # ── rakit image ────────────────────────────────────────────────────────
+      - name: Rakit boot.img / vendor_boot.img / dtbo.img / device tarball
+        run: |
+          ARGS=""
+          if [ "${{ inputs.strict_halium }}" != "true" ]; then ARGS="$ARGS --allow-non-halium"; fi
+          echo "argumen: build-port.sh $ARGS"
+          ./scripts/build-port.sh $ARGS
+
+      - name: Tulis ringkasan ke halaman Actions
+        if: always()
+        run: |
+          {
+            echo "## Build UTouch-RS4"
+            echo ""
+            echo "- mode kernel: \`${{ inputs.kernel_mode || 'prebuilt' }}\`"
+            echo "- strict halium: \`${{ inputs.strict_halium }}\`"
+            echo ""
+            echo "### Verifikasi image"
+            echo '```'
+            cat out/verify-images.log 2>/dev/null || echo "(verifikasi tidak berjalan)"
+            echo '```'
+            echo ""
+            echo "### Preflight Halium"
+            echo '```'
+            tail -25 out/halium-preflight.log 2>/dev/null || echo "(tidak ada)"
+            echo '```'
+            echo ""
+            echo "### Artefak"
+            echo '```'
+            ls -lh out/ 2>/dev/null || echo "(kosong)"
+            echo '```'
+          } >> $GITHUB_STEP_SUMMARY
+
+      - name: Unggah artefak
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: utouch-rs4-images
+          path: |
+            out/*.img
+            out/*.tar.xz
+            out/*.tar.build
+            out/BUILD-INFO.txt
+            out/verify-images.log
+            out/halium-preflight.log
+            out/make-bootimage.log
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Unggah kernel hasil build (bila mode build)
+        if: inputs.kernel_mode == 'build'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-droidian
+          path: |
+            prebuilt/Image.gz
+            prebuilt/kernel.config
+            prebuilt/kernel-provenance.txt
+          retention-days: 30
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  rootfs:
+    name: Rootfs Ubuntu Touch (ubuntu.img)
+    needs: build
+    if: inputs.build_rootfs
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependensi
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            curl jq e2fsprogs img2simg sudo tar xz-utils zstd
+      - uses: actions/download-artifact@v4
+        with:
+          name: utouch-rs4-images
+          path: out
+      - name: Bangun rootfs dari OTA UBports
+        run: ./scripts/fetch-rootfs.sh --channel "${{ inputs.rootfs_channel }}" --device-tar "$(ls out/device_*.tar.xz | head -1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: utouch-rs4-rootfs
+          path: out/ubuntu.img.zst
+          retention-days: 14

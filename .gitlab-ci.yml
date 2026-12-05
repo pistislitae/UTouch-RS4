@@ -1,0 +1,58 @@
+# .gitlab-ci.yml — untuk hosting repo ini di GitLab (mis. di grup Anda sendiri)
+# lalu memakai CI UBports seperti port mimir. Ini jalur "resmi" bila nanti ingin
+# diajukan sebagai community port di gitlab.com/ubports/porting/community-ports.
+#
+# Kalau repo ada di GitHub, pakai .github/workflows/build-port.yml (sudah disertakan).
+
+include:
+  - https://gitlab.com/ubports/porting/community-ports/halium-generic-adaptation-build-tools/-/raw/main/gsi-port-ci.yml
+
+variables:
+  deviceinfo_ubuntu_touch_release: "24.04-2.x"
+
+stages:
+  - prepare
+  - build
+  - deploy
+
+# Ambil DTB/DTBO + modul vendor sebelum build.
+# CATATAN: adaptation tools akan mengunduh kernel dari deviceinfo_kernel_source bila
+# variabel kernel build aktif. Untuk jalur CI ini kita memakai prebuilt/Image.gz
+# yang dihasilkan job kernel (atau di-commit ke repo bila ukurannya wajar).
+prepare:
+  stage: prepare
+  image: ubuntu:24.04
+  tags: ["ubports"]
+  script:
+    - apt update
+    - apt install -y --no-install-recommends curl git kmod jq python3 ca-certificates
+    - ./scripts/fetch-dt.sh
+    - ./scripts/fetch-vendor-modules.sh
+  artifacts:
+    paths:
+      - prebuilt/
+      - workdir/vendor-ko/
+    expire_in: 2 weeks
+
+build:
+  stage: build
+  image: ubuntu:22.04
+  tags: ["ubports"]
+  needs: ["prepare"]
+  script:
+    - apt update
+    - >-
+      apt install -y --no-install-recommends
+      bc bison build-essential ca-certificates cpio curl fakeroot flex git kmod
+      libelf-dev libssl-dev libtinfo5 lz4 python2 python3 sudo unzip wget
+      xz-utils pahole libbpf-dev img2simg jq zstd
+    - ln -s python2 /usr/bin/python
+    - ./scripts/build-port.sh --no-kernel
+  rules:
+    - if: $CI_COMMIT_BRANCH
+  artifacts:
+    paths:
+      - out/*.img
+      - out/*.tar.xz
+      - out/BUILD-INFO.txt
+    expire_in: 2 weeks
