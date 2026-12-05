@@ -46,12 +46,16 @@ PYEOF
 }
 export PROJ_ROOT
 
-# ── 1. CRC module_layout dari modul vendor (sumber kebenaran = device itu sendiri)
+# Normalisasi CRC: `modprobe --dump-modversions` mencetak "0x7c24b32d", sedangkan
+# koinfo.py mengembalikan "7c24b32d". Tanpa ini hasilnya "0x0x7c24b32d" dan
+# gate membandingkan string yang tidak pernah sama.
+norm_crc() { local v="$1"; v="${v#0x}"; v="${v#0X}"; [ -n "$v" ] && printf '0x%s' "$v"; }
+
 log "Membaca module_layout dari modul vendor"
 declare -A seen=()
 while IFS= read -r ko; do
-    crc="0x$(dump_modversions "$ko" | awk '$2=="module_layout"{print $1}')"
-    [ "$crc" != "0x" ] && seen["$crc"]=1
+    crc="$(norm_crc "$(dump_modversions "$ko" | awk '$2=="module_layout"{print $1}')")"
+    [ -n "$crc" ] && seen["$crc"]=1
 done < <(find "$VENDOR" -name '*.ko' | head -20)   # sample 20 cukup, semua identik
 
 if [ "${#seen[@]}" -eq 0 ]; then
@@ -69,7 +73,7 @@ done
 # ── 2. Bandingkan dengan kernel hasil build ──────────────────────────────────
 if [ -n "$SYMVERS" ]; then
     [ -f "$SYMVERS" ] || die "Module.symvers tidak ada: $SYMVERS"
-    KCRC="0x$(awk '$2=="module_layout"{print $1}' "$SYMVERS")"
+    KCRC="$(norm_crc "$(awk '$2=="module_layout"{print $1}' "$SYMVERS")")"
     log "module_layout kernel  = ${KCRC:-<tidak ada>}"
     if [ -z "$KCRC" ]; then
         die "kernel tidak mengekspor module_layout — symvers salah / build gagal"
