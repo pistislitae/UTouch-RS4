@@ -37,8 +37,10 @@ on:
       - 'docs/**'
 
 concurrency:
-  group: utouch-rs4-${{ github.ref }}
-  cancel-in-progress: true
+  # JANGAN cancel-in-progress: build kernel bisa 40+ menit, dan push ke main tidak
+  # boleh membatalkan run manual yang sedang berjalan. Grup dipisah per mode.
+  group: utouch-rs4-${{ github.ref }}-${{ inputs.kernel_mode || 'push' }}
+  cancel-in-progress: false
 
 env:
   DEBIAN_FRONTEND: noninteractive
