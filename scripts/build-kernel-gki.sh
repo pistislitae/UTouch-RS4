@@ -95,11 +95,19 @@ else
     warn "workdir/vendor-ko belum ada — gate ABI hanya memeriksa module_layout"
 fi
 
-# Dua modul di set stock memang dibangun maintainer sendiri (bukan MTK), jadi
-# vermagic-nya berbeda dari stock 5.10.237. build.sh sudah mengecualikan
-# mali_kbase; mtk_gpufreq_mt6789 juga harus dikecualikan — kalau tidak, gate
-# menolak SET yang benar hanya karena 1 dari 198 modul.
-export KMI_VERMAGIC_EXCEPTIONS="${KMI_VERMAGIC_EXCEPTIONS:-mali_kbase_mt6789.ko mtk_gpufreq_mt6789.ko}"
+# Dua modul di set stock dibangun maintainer sendiri (bukan MTK), jadi vermagic-nya
+# berbeda dari stock 5.10.237: mali_kbase_mt6789.ko dan mtk_gpufreq_mt6789.ko.
+# build.sh mengekspor daftar pengecualian dari device.conf SETELAH environment
+# induk, jadi export dari sini akan ditimpa — patch device.conf-nya langsung.
+log "Patch device.conf: tambah mtk_gpufreq_mt6789.ko ke KMI_VERMAGIC_EXCEPTIONS"
+if grep -q '^export KMI_VERMAGIC_EXCEPTIONS=' device.conf; then
+    sed -i 's|^export KMI_VERMAGIC_EXCEPTIONS=.*|export KMI_VERMAGIC_EXCEPTIONS="mali_kbase_mt6789.ko mtk_gpufreq_mt6789.ko"|' device.conf
+else
+    echo 'export KMI_VERMAGIC_EXCEPTIONS="mali_kbase_mt6789.ko mtk_gpufreq_mt6789.ko"' >> device.conf
+fi
+grep -q 'mtk_gpufreq_mt6789.ko' device.conf \
+    || die "gagal menambahkan pengecualian vermagic ke device.conf"
+ok "pengecualian vermagic: $(grep -o '"[^"]*"' device.conf | tail -1)"
 
 # ── Build ────────────────────────────────────────────────────────────────────
 log "Build varian 'droidian' (Halium-ready) — ini yang panjang"
