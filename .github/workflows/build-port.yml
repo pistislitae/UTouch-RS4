@@ -14,16 +14,16 @@ on:
   workflow_dispatch:
     inputs:
       kernel_mode:
-        description: "prebuilt = pakai prebuilt/Image.gz di repo | build = build kernel droidian dari source"
+        description: "prebuilt = pakai prebuilt/Image.gz di repo | build = build kernel droidian dari source | build-rootfs = build kernel + ubuntu.img (satu run, lewati job rootfs terpisah)"
         type: choice
-        options: [prebuilt, build]
+        options: [prebuilt, build, build-rootfs]
         default: prebuilt
       strict_halium:
         description: "true = berhenti kalau kernel bukan kernel Halium | false = boleh rakit image dgn kernel placeholder"
         type: boolean
         default: false
       build_rootfs:
-        description: "Ikut membuat ubuntu.img (rootfs UT dari OTA UBports, ~15 menit, ~700 MB)"
+        description: "Ikut membuat ubuntu.img di job terpisah (rootfs UT dari OTA UBports, ~15 menit, ~700 MB)"
         type: boolean
         default: false
       rootfs_channel:
@@ -39,6 +39,9 @@ on:
 concurrency:
   # JANGAN cancel-in-progress: build kernel bisa 40+ menit, dan push ke main tidak
   # boleh membatalkan run manual yang sedang berjalan. Grup dipisah per mode.
+  # Dua run dengan grup sama akan MENGANTRE (bukan batal). Karena itu input
+  # kernel_mode ikut masuk nama grup: prebuilt / build / build-rootfs / push
+  # tidak saling mengunci, sehingga tidak ada run yang menunggu berjam-jam.
   group: utouch-rs4-${{ github.ref }}-${{ inputs.kernel_mode || 'push' }}
   cancel-in-progress: false
 
